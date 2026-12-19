@@ -3,6 +3,12 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+trap {
+    Write-Host "错误：$_" -ForegroundColor Red
+    try { [void](Read-Host '按回车退出') } catch {}
+    exit 1
+}
+
 $root  = $PSScriptRoot
 $modId = Split-Path -Leaf $root
 $unit  = Join-Path $root $modId
@@ -46,3 +52,5 @@ try {
 finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 }
+
+try { [void](Read-Host '按回车退出') } catch {}

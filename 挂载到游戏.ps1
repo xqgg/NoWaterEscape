@@ -5,6 +5,12 @@ param([string]$GameRoot = 'E:\SteamLibrary\steamapps\common\Mount & Blade II Ban
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+trap {
+    Write-Host "错误：$_" -ForegroundColor Red
+    try { [void](Read-Host '按回车退出') } catch {}
+    exit 1
+}
+
 $root  = $PSScriptRoot
 $modId = Split-Path -Leaf $root
 $unit  = Join-Path $root $modId
@@ -48,3 +54,4 @@ Write-Host "已同步 Debug：$($debug.FullName)（$($debug.LastWriteTime.ToStri
 
 $deps = @($xml.SelectNodes('/Module/DependedModules/DependedModule') | ForEach-Object { $_.GetAttribute('Id') }) -join '、'
 if ($deps) { Write-Host "启动器启用 $modId，排在依赖（$deps）之后。" }
+try { [void](Read-Host '按回车退出') } catch {}
