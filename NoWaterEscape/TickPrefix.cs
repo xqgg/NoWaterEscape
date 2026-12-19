@@ -9,7 +9,7 @@ namespace NoWaterEscape;
 /// 海上部队中的俘虏不会越狱：拦截原版 PrisonerReleaseCampaignBehavior 的每日/每小时逃跑判定。
 /// </summary>
 [HarmonyPatch(typeof(PrisonerReleaseCampaignBehavior), "DailyHeroTick")]
-public class DailyHeroTickPatch
+public class DailyHeroTickPrefix
 {
     private static bool Prefix(Hero hero)
     {
@@ -26,7 +26,7 @@ public class DailyHeroTickPatch
 /// 拦截 PrisonerReleaseCampaignBehavior.HourlyPartyTick：海上航行期间不做每小时的俘虏超员扣除/逃跑判定。
 /// </summary>
 [HarmonyPatch(typeof(PrisonerReleaseCampaignBehavior), "HourlyPartyTick")]
-public class HourlyPartyTickPatch
+public class HourlyPartyTickPrefix
 {
     private static bool Prefix(MobileParty mobileParty)
     {
