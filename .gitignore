@@ -1,7 +1,13 @@
-﻿################################################################################
-# 此 .gitignore 文件已由 Microsoft(R) Visual Studio 自动创建。
-################################################################################
+﻿# Visual Studio / IDE 缓存（内外层都不入库）
+.vs/
+*.csproj.user
 
-/.vs/NoWaterEscape.slnx/FileContentIndex
-/bin
-/obj
+# 编译产物
+bin/
+obj/
+
+# 归档区（旧名残留、备份等，不入库）
+_backup/
+
+# 发布包与暂存 DLL（脚本生成）
+NoWaterEscape.zip
