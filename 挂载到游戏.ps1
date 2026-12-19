@@ -1,106 +1,50 @@
-﻿# 将 D:\work 下的功能型模组以目录联接方式挂载到游戏 Modules\<ModId>。
+﻿# 把本模组以目录联接挂到游戏 Modules\<ModId>，并同步最新的 Debug 编译产物。
 # 约定：根目录名 = 发布单元目录名 = SubModule.xml 的 <Id> = 程序集名。
-# 开发时直接使用最新的 Debug 编译产物：每次运行都会把最新 Debug DLL 同步到暂存路径，再（必要时）建立联接。
-# 本脚本不含项目专属硬编码；复制到任意符合约定的模组根目录即可。
-# 不会创建游戏目录、不会改 SubModule.xml 或源码；若 Modules 下已有同名真实文件夹会报错，请自行移走后重试。
-
-[CmdletBinding()]
-param(
-    [string]$GameRoot = 'E:\SteamLibrary\steamapps\common\Mount & Blade II Bannerlord'
-)
+param([string]$GameRoot = 'E:\SteamLibrary\steamapps\common\Mount & Blade II Bannerlord')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$root   = $PSScriptRoot
-$modId  = Split-Path -Leaf $root
-$unit   = Join-Path $root $modId
-$sub    = Join-Path $unit 'SubModule.xml'
-$binDir = Join-Path $unit 'bin\Win64_Shipping_Client'
-$staged = Join-Path $binDir ($modId + '.dll')
+$root  = $PSScriptRoot
+$modId = Split-Path -Leaf $root
+$unit  = Join-Path $root $modId
+$sub   = Join-Path $unit 'SubModule.xml'
+$link  = Join-Path $GameRoot "Modules\$modId"
 
-# 1. 校验模组结构与 SubModule.xml
-if (-not [IO.Directory]::Exists($unit)) { throw "发布单元不存在：$unit" }
 if (-not (Test-Path -LiteralPath $sub)) { throw "缺少 SubModule.xml：$sub" }
 [xml]$xml = Get-Content -Raw -Encoding UTF8 -LiteralPath $sub
+if ($xml.Module.Id.value -ne $modId) { throw "SubModule.xml 的 Id 与目录名 $modId 不一致" }
 
-$idNode = $xml.SelectSingleNode('/Module/Id')
-if ($null -eq $idNode -or $idNode.GetAttribute('value') -ne $modId) {
-    $actual = '(空)'
-    if ($null -ne $idNode) { $actual = $idNode.GetAttribute('value') }
-    throw "SubModule.xml 的 Id（$actual）与目录名（$modId）不一致"
-}
-$verNode = $xml.SelectSingleNode('/Module/Version')
-$version = '未知'
-if ($null -ne $verNode) { $version = $verNode.GetAttribute('value') }
-
-# 2. 找到最新的 Debug 编译产物（Debug|x64 输出到 bin\x64\Debug，Debug|Any CPU 输出到 bin\Debug）
-$debugDlls = @(
-    (Join-Path $unit ("bin\x64\Debug\$modId.dll")),
-    (Join-Path $unit ("bin\Debug\$modId.dll"))
-) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Item -LiteralPath $_ }
-$latest = @($debugDlls | Sort-Object LastWriteTime -Descending) | Select-Object -First 1
-if ($null -eq $latest) {
-    throw "未找到 Debug 编译产物 $modId.dll；请先在 Visual Studio 用 Debug 配置编译（Debug | Any CPU 或 Debug | x64）。"
-}
-
-# 3. 校验游戏目录（不自动新建游戏目录）
-$modulesDir = Join-Path $GameRoot 'Modules'
-if (-not [IO.Directory]::Exists($modulesDir)) {
-    throw "游戏 Modules 目录不存在：$modulesDir`n请检查游戏安装路径（可用 -GameRoot 指定）。"
-}
-$link = Join-Path $modulesDir $modId
-
-# 4. 把最新 Debug DLL 同步到游戏实际加载路径
-New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-Copy-Item -LiteralPath $latest.FullName -Destination $staged -Force
-Write-Host ("已同步最新 Debug 构建：{0}（修改时间 {1}）" -f $latest.FullName, $latest.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))
-Write-Host "                  -> $staged"
-
-# 读取强制/可选依赖，用于启用提示
-$depList = @()
-foreach ($n in $xml.SelectNodes('/Module/DependedModules/DependedModule')) {
-    $dep = $n.GetAttribute('Id')
-    if (-not $dep) { continue }
-    if ($n.GetAttribute('Optional') -eq 'true') { $depList += "$dep（可选）" }
-    else { $depList += $dep }
-}
-
-function Show-EnableHint {
-    Write-Host ("模组：{0} {1}" -f $modId, $version)
-    if ($depList.Count -gt 0) {
-        Write-Host ("依赖：{0}（以上模块须先于本模组加载并启用）" -f ($depList -join '、'))
-    }
-    Write-Host "在启动器里启用 $modId，并排在上述依赖之后。"
-}
-
-# 5. 处理已有目录/联接
-if ([IO.Directory]::Exists($link)) {
+# 处理 Modules\<ModId>：只接管联接；真实文件夹请自行处理
+if (Test-Path -LiteralPath $link) {
     $item = Get-Item -LiteralPath $link -Force
-    if ($item.LinkType -eq 'Junction' -or $item.LinkType -eq 'SymbolicLink') {
-        $currentTarget = ''
-        $targets = @($item.Target)
-        if ($targets.Count -gt 0 -and $null -ne $targets[0]) {
-            $currentTarget = ([string]$targets[0]).TrimEnd('\')
-        }
-        if ($currentTarget -ieq $unit.TrimEnd('\')) {
-            Write-Host "已挂载，无需重复操作：$link"
-            Write-Host "                   -> $unit"
-            Write-Host "DLL 已刷新，重启游戏生效即可；发布时请运行 生成发布包.ps1。"
-            Show-EnableHint
-            exit 0
-        }
-        [IO.Directory]::Delete($link, $false)
-        Write-Host "已移除旧联接：$link（原指向 $currentTarget）"
+    if (-not $item.LinkType) { throw "已存在同名非联接文件/文件夹，请先自行处理：$link" }
+    if (([string]@($item.Target)[0]).TrimEnd('\') -ieq $unit.TrimEnd('\')) {
+        Write-Host "已挂载：$link"
     }
     else {
-        throw "游戏目录下已存在同名真实文件夹：$link`n它不是本脚本创建的联接；请先自行移走或删除后重试，本脚本不会改动它。"
+        [IO.Directory]::Delete($link, $false)
+        New-Item -ItemType Junction -Path $link -Target $unit | Out-Null
+        Write-Host "已替换联接：$link -> $unit"
     }
 }
+else {
+    New-Item -ItemType Junction -Path $link -Target $unit | Out-Null
+    Write-Host "挂载完成：$link -> $unit"
+}
 
-# 6. 创建联接
-New-Item -ItemType Junction -Path $link -Target $unit | Out-Null
-Write-Host "挂载完成：$link"
-Write-Host "         -> $unit"
-Write-Host "源码保存在 $root，游戏通过目录联接直接读取；改代码后在 VS 用 Debug 编译，再运行本脚本并重启游戏生效。"
-Show-EnableHint
+# 取最新的 Debug 产物并同步到游戏加载路径
+$debug = @(
+    (Join-Path $unit "bin\x64\Debug\$modId.dll"),
+    (Join-Path $unit "bin\Debug\$modId.dll")
+) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Item -LiteralPath $_ }
+$debug = @($debug | Sort-Object LastWriteTime -Descending) | Select-Object -First 1
+if ($null -eq $debug) { throw "未找到 Debug 编译产物，请先在 Visual Studio 用 Debug 配置编译。" }
+
+$staged = Join-Path $unit "bin\Win64_Shipping_Client\$modId.dll"
+New-Item -ItemType Directory -Force -Path (Split-Path $staged) | Out-Null
+Copy-Item -LiteralPath $debug.FullName -Destination $staged -Force
+Write-Host "已同步 Debug：$($debug.FullName)（$($debug.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))）"
+
+$deps = @($xml.SelectNodes('/Module/DependedModules/DependedModule') | ForEach-Object { $_.GetAttribute('Id') }) -join '、'
+if ($deps) { Write-Host "启动器启用 $modId，排在依赖（$deps）之后。" }
