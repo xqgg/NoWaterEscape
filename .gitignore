@@ -6,8 +6,5 @@
 bin/
 obj/
 
-# 归档区（旧名残留、备份等，不入库）
-_backup/
-
-# 发布包与暂存 DLL（脚本生成）
+# 发布包（脚本生成，不入库）
 NoWaterEscape.zip

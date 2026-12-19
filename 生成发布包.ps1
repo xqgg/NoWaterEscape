@@ -1,5 +1,6 @@
-﻿# 发布时使用：自动以 Release|x64 重新编译一次，取最新 DLL 暂存到发布单元并打包 zip。
+﻿# 发布专用：自动以 Release|x64 重新编译一次，把编译产物打包成可供网上发布的 zip。
 # 约定：根目录名 = 发布单元目录名 = SubModule.xml 的 <Id> = 程序集名。
+# 只生成 zip：不改动发布单元里的暂存 DLL（bin\Win64_Shipping_Client），不影响已建立的目录联接和开发用的 Debug 构建。
 # 编译优先用 Visual Studio 的 MSBuild（经 vswhere 定位），找不到时回退 dotnet build。
 # 本脚本不含项目专属硬编码；复制到任意符合约定的模组根目录即可。
 # zip 采用白名单组装：SubModule.xml + bin\Win64_Shipping_Client\*.dll，存在时附带 ModuleData\。
@@ -10,14 +11,12 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$root   = $PSScriptRoot
-$modId  = Split-Path -Leaf $root
-$unit   = Join-Path $root $modId
-$sub    = Join-Path $unit 'SubModule.xml'
-$out    = Join-Path $root ($modId + '.zip')
-$proj   = Join-Path $unit ($modId + '.csproj')
-$binDir = Join-Path $unit 'bin\Win64_Shipping_Client'
-$staged = Join-Path $binDir ($modId + '.dll')
+$root  = $PSScriptRoot
+$modId = Split-Path -Leaf $root
+$unit  = Join-Path $root $modId
+$sub   = Join-Path $unit 'SubModule.xml'
+$out   = Join-Path $root ($modId + '.zip')
+$proj  = Join-Path $unit ($modId + '.csproj')
 
 # 1. 校验模组结构与 SubModule.xml
 if (-not [IO.Directory]::Exists($unit)) { throw "发布单元不存在：$unit" }
@@ -68,15 +67,11 @@ else {
 }
 if ($LASTEXITCODE -ne 0) { throw "编译失败（退出码 $LASTEXITCODE），未生成发布包。" }
 
-# 4. 取 Release|x64 产物并暂存
+# 4. 取 Release|x64 产物（只读取，不复制到发布单元的暂存目录）
 $dll = Join-Path $unit ("bin\x64\Release\$modId.dll")
 if (-not (Test-Path -LiteralPath $dll)) { throw "编译完成但未找到 Release|x64 产物：$dll" }
 $src = Get-Item -LiteralPath $dll
 Write-Host ("选用 DLL：{0}（修改时间 {1}）" -f $dll, $src.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))
-
-New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-Copy-Item -LiteralPath $dll -Destination $staged -Force
-Write-Host "已暂存：$staged"
 
 # 5. 在干净临时目录按白名单组装发布单元，成功后再替换正式 zip
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('publish_' + $modId + '_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
@@ -85,8 +80,8 @@ $stageBin  = Join-Path $stageUnit 'bin\Win64_Shipping_Client'
 $tmpZip    = Join-Path $tmp ($modId + '.zip')
 try {
     New-Item -ItemType Directory -Force -Path $stageBin | Out-Null
-    Copy-Item -LiteralPath $sub    -Destination (Join-Path $stageUnit 'SubModule.xml') -Force
-    Copy-Item -LiteralPath $staged -Destination (Join-Path $stageBin ($modId + '.dll')) -Force
+    Copy-Item -LiteralPath $sub -Destination (Join-Path $stageUnit 'SubModule.xml') -Force
+    Copy-Item -LiteralPath $dll -Destination (Join-Path $stageBin ($modId + '.dll')) -Force
 
     $moduleData = Join-Path $unit 'ModuleData'
     if ([IO.Directory]::Exists($moduleData)) {

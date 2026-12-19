@@ -2,7 +2,7 @@
 # 约定：根目录名 = 发布单元目录名 = SubModule.xml 的 <Id> = 程序集名。
 # 开发时直接使用最新的 Debug 编译产物：每次运行都会把最新 Debug DLL 同步到暂存路径，再（必要时）建立联接。
 # 本脚本不含项目专属硬编码；复制到任意符合约定的模组根目录即可。
-# 不会创建游戏目录、不会改 SubModule.xml 或源码；已正确挂载时重复运行不会改动联接，只刷新暂存 DLL。
+# 不会创建游戏目录、不会改 SubModule.xml 或源码；若 Modules 下已有同名真实文件夹会报错，请自行移走后重试。
 
 [CmdletBinding()]
 param(
@@ -94,11 +94,7 @@ if ([IO.Directory]::Exists($link)) {
         Write-Host "已移除旧联接：$link（原指向 $currentTarget）"
     }
     else {
-        $bakRoot = Join-Path $root '_backup'
-        New-Item -ItemType Directory -Force -Path $bakRoot | Out-Null
-        $bak = Join-Path $bakRoot ('Module_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
-        Move-Item -LiteralPath $link -Destination $bak
-        Write-Host "已把原有同名文件夹备份到：$bak"
+        throw "游戏目录下已存在同名真实文件夹：$link`n它不是本脚本创建的联接；请先自行移走或删除后重试，本脚本不会改动它。"
     }
 }
 
