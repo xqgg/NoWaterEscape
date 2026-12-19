@@ -5,7 +5,8 @@ $ErrorActionPreference = 'Stop'
 
 trap {
     Write-Host "错误：$_" -ForegroundColor Red
-    try { [void](Read-Host '按回车退出') } catch {}
+    Write-Host '按任意键退出...'
+    try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
     exit 1
 }
 
@@ -53,4 +54,5 @@ finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 }
 
-try { [void](Read-Host '按回车退出') } catch {}
+Write-Host '按任意键退出...'
+try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
