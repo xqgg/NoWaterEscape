@@ -53,7 +53,5 @@ New-Item -ItemType Directory -Force -Path (Split-Path $staged) | Out-Null
 Copy-Item -LiteralPath $debug.FullName -Destination $staged -Force
 Write-Host "已同步 Debug：$($debug.FullName)（$($debug.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))）"
 
-$deps = @($xml.SelectNodes('/Module/DependedModules/DependedModule') | ForEach-Object { $_.GetAttribute('Id') }) -join '、'
-if ($deps) { Write-Host "启动器启用 $modId，排在依赖（$deps）之后。" }
 Write-Host '按任意键退出...'
 try { [void]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') } catch {}
